@@ -88,6 +88,21 @@ footer{text-align:center;color:#64748b;font-size:11px;padding:20px}
 </select>
 <div class="small" id="sample"></div>
 <div id="rates"></div>
+ <div class="card">
+  <h3>🏆 ステーション別ランキング</h3>
+  <label>比較する色</label>
+  <select id="rankColor" onchange="render()">
+    <option value="赤">赤</option>
+    <option value="青">青</option>
+    <option value="黄">黄</option>
+  </select>
+  <div id="ranking"></div>
+</div>
+
+<div class="card">
+  <h3>📈 短期・長期の確率比較</h3>
+  <div id="comparison"></div>
+</div>
 </div>
 
 <div class="card">
@@ -194,6 +209,67 @@ function rateHTML(data){
   <div class="bar"><div class="fill" style="width:${p}%;background:${colorHex[c]}"></div></div>`;
  }).join('');
 }
+ 
+function renderRanking(){
+  const color=document.getElementById('rankColor').value;
+  let data=[];
+
+  for(let s=1;s<=count;s++){
+    const list=records.filter(r=>r.station===s);
+    const hits=list.filter(r=>r.color===color).length;
+
+    if(list.length>0){
+      data.push({
+        station:s,
+        total:list.length,
+        hits:hits,
+        rate:hits/list.length*100
+      });
+    }
+  }
+
+  data.sort((a,b)=>b.rate-a.rate);
+
+  let html='<table><tr><th>順位</th><th>ステーション</th><th>回数</th><th>確率</th></tr>';
+
+  data.forEach((x,i)=>{
+    html+=`<tr>
+      <td>${i+1}</td>
+      <td>${x.station}番</td>
+      <td>${x.hits}/${x.total}</td>
+      <td>${x.rate.toFixed(1)}%</td>
+    </tr>`;
+  });
+
+  document.getElementById('ranking').innerHTML=
+    data.length?html+'</table>':'まだ記録がありません。';
+}
+
+function renderComparison(data){
+  const periods=[
+    ['直近10回',10],
+    ['直近50回',50],
+    ['全期間',data.length]
+  ];
+
+  let html='<table><tr><th>期間</th><th>赤</th><th>青</th><th>黄</th></tr>';
+
+  periods.forEach(([name,n])=>{
+    const list=data.slice(-n);
+    html+=`<tr><th>${name}<br>${list.length}回</th>`;
+
+    colors.forEach(c=>{
+      const hits=list.filter(r=>r.color===c).length;
+      const rate=list.length?hits/list.length*100:0;
+      html+=`<td>${list.length?rate.toFixed(1)+'%':'-'}</td>`;
+    });
+
+    html+='</tr>';
+  });
+
+  document.getElementById('comparison').innerHTML=html+'</table>';
+}
+
 function render(){
  let all=records;
  let station=Number(document.getElementById('station').value)||1;
@@ -205,6 +281,8 @@ function render(){
  let data=selected();
  document.getElementById('sample').textContent='集計対象：'+data.length+'回';
  document.getElementById('rates').innerHTML=rateHTML(data);
+ renderRanking();
+renderComparison(data);
  let n=Number(document.getElementById('window').value);
  let recent=data.slice(-n);
  document.getElementById('recent').innerHTML='<p class="small">対象 '+recent.length+'回</p>'+rateHTML(recent);
