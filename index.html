@@ -46,6 +46,7 @@ footer{text-align:center;color:#64748b;font-size:11px;padding:20px}
 <div class="tabs">
 <button class="active" onclick="showTab('record',this)">記録</button>
 <button onclick="showTab('analysis',this)">分析</button>
+<button onclick="showTab('ranking',this)">ランキング</button>
 <button onclick="showTab('history',this)">履歴</button>
 <button onclick="showTab('settings',this)">設定</button>
 </div>
@@ -104,6 +105,26 @@ footer{text-align:center;color:#64748b;font-size:11px;padding:20px}
 <h3>色の遷移確率</h3>
 <p class="small">同じステーション内で、前回の抽選の次に何色が出たかを集計します。他ステーションの記録は間に挟まっていても除外します。</p>
 <div id="transition"></div>
+</div>
+</section>
+
+<section id="ranking" class="panel">
+<div class="card">
+<h3>🏆 ステーション別・色の入りやすさランキング</h3>
+<p class="small">全ステーションを比較する専用画面です。通常の「分析」画面は、これまでどおり選択したステーションだけを集計します。</p>
+<label>ランキング対象の色</label>
+<select id="rankingColor" onchange="renderRanking()">
+<option value="赤">🔴 赤</option>
+<option value="青">🔵 青</option>
+<option value="黄">🟡 黄</option>
+</select>
+<label style="margin-top:12px">集計期間</label>
+<select id="rankingPeriod" onchange="renderRanking()">
+<option value="all">全期間</option>
+<option value="50">各ステーション直近50回</option>
+<option value="10">各ステーション直近10回</option>
+</select>
+<div id="rankingResults" style="margin-top:14px"></div>
 </div>
 </section>
 
@@ -264,6 +285,52 @@ function renderTransition(data){
  document.getElementById('transition').innerHTML=html+'</table>';
 }
 
+function renderRanking(){
+ const color=document.getElementById('rankingColor').value;
+ const period=document.getElementById('rankingPeriod').value;
+ const rows=[];
+ for(let station=1;station<=count;station++){
+  let data=records
+   .filter(r=>Number(r.station)===station)
+   .sort((a,b)=>new Date(a.date)-new Date(b.date));
+  if(period!=='all')data=data.slice(-Number(period));
+  const total=data.length;
+  const hits=data.filter(r=>r.color===color).length;
+  rows.push({station,total,hits,rate:total?hits/total*100:-1});
+ }
+ rows.sort((a,b)=>{
+  if(a.total===0&&b.total!==0)return 1;
+  if(b.total===0&&a.total!==0)return -1;
+  return b.rate-a.rate || b.total-a.total || a.station-b.station;
+ });
+ const valid=rows.filter(r=>r.total>0);
+ if(!valid.length){
+  document.getElementById('rankingResults').innerHTML='<p class="small">この期間の記録はまだありません。</p>';
+  return;
+ }
+ const medal=['🥇','🥈','🥉'];
+ let html='<table><tr><th>順位</th><th>ステーション</th><th>出現率</th><th>回数</th></tr>';
+ let rank=0,previousRate=null;
+ rows.forEach((r,i)=>{
+  if(r.total===0){
+   html+=`<tr><td>-</td><td>${r.station}番</td><td>-</td><td>0回</td></tr>`;
+   return;
+  }
+  if(previousRate===null||r.rate!==previousRate)rank=i+1;
+  previousRate=r.rate;
+  const rankLabel=rank<=3?medal[rank-1]:rank+'位';
+  const insufficient=r.total<10;
+  html+=`<tr>
+   <td>${rankLabel}</td>
+   <td><b>${r.station}番</b></td>
+   <td><b class="${cls[color]}">${r.rate.toFixed(1)}%</b>${insufficient?'<br><span class="small">参考値</span>':''}</td>
+   <td>${r.hits}/${r.total}</td>
+  </tr>`;
+ });
+ html+='</table><p class="small" style="margin-top:10px">順位は選択色の出現率順。同率の場合は抽選回数が多いステーションを上位に表示します。抽選10回未満は参考値として扱ってください。</p>';
+ document.getElementById('rankingResults').innerHTML=html;
+}
+
 function render(){
  const all=records;
  const station=Number(document.getElementById('station').value)||1;
@@ -278,6 +345,7 @@ function render(){
  renderComparison(data);
  renderStreakAndBias(data);
  renderTransition(data);
+ renderRanking();
 
  const list=records.slice().sort((a,b)=>new Date(b.date)-new Date(a.date));
  document.getElementById('historyList').innerHTML=list.length?list.map(r=>
