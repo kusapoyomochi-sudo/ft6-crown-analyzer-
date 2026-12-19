@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="ja">
 <head>
@@ -44,7 +43,6 @@ footer{text-align:center;color:#64748b;font-size:11px;padding:20px}
 <h1>🦖 FT6 CROWN ANALYZER</h1>
 <div class="sub">FORTUNE TRINITY 6 / クルーン分析</div>
 </header>
-
 <div class="tabs">
 <button class="active" onclick="showTab('record',this)">記録</button>
 <button onclick="showTab('analysis',this)">分析</button>
@@ -58,7 +56,6 @@ footer{text-align:center;color:#64748b;font-size:11px;padding:20px}
 <select id="station"></select>
 <div class="small" style="margin-top:8px">選択したステーションの抽選を記録します。</div>
 </div>
-
 <div class="card">
 <h3>🎯 入賞した色を選択</h3>
 <div class="colors">
@@ -68,7 +65,6 @@ footer{text-align:center;color:#64748b;font-size:11px;padding:20px}
 </div>
 <p class="small">ボタンを押すと日時・ステーション・色を保存します。</p>
 </div>
-
 <div class="card">
 <h3>現在の記録</h3>
 <div class="statgrid">
@@ -82,38 +78,21 @@ footer{text-align:center;color:#64748b;font-size:11px;padding:20px}
 <section id="analysis" class="panel">
 <div class="card">
 <h3>📊 抽選分析</h3>
-<label>分析対象</label>
-<select id="filter" onchange="render()">
-<option value="all">全ステーション</option>
-</select>
+<label>分析するステーション</label>
+<select id="filter" onchange="render()"></select>
 <div class="small" id="sample"></div>
 <div id="rates"></div>
- <div class="card">
-  <h3>🏆 ステーション別ランキング</h3>
-  <label>比較する色</label>
-  <select id="rankColor" onchange="render()">
-    <option value="赤">赤</option>
-    <option value="青">青</option>
-    <option value="黄">黄</option>
-  </select>
-  <div id="ranking"></div>
 </div>
 
 <div class="card">
-  <h3>📈 短期・長期の確率比較</h3>
-  <div id="comparison"></div>
-</div>
+<h3>📈 短期・長期の確率比較</h3>
+<div id="comparison"></div>
 </div>
 
 <div class="card">
-<h3>直近の出現率</h3>
-<label>集計回数</label>
-<select id="window" onchange="render()">
-<option value="10">直近10回</option>
-<option value="50">直近50回</option>
-<option value="100">直近100回</option>
-</select>
-<div id="recent"></div>
+<h3>🎯 偏り分析</h3>
+<p class="small">選択したステーションの記録だけを対象に、色ごとの連続回数・最長連続回数・出現間隔を表示します。</p>
+<div id="bias"></div>
 </div>
 
 <div class="card">
@@ -123,7 +102,7 @@ footer{text-align:center;color:#64748b;font-size:11px;padding:20px}
 
 <div class="card">
 <h3>色の遷移確率</h3>
-<p class="small">前回の色の次に、何色が出たかを集計します。</p>
+<p class="small">同じステーション内で、前回の抽選の次に何色が出たかを集計します。他ステーションの記録は間に挟まっていても除外します。</p>
 <div id="transition"></div>
 </div>
 </section>
@@ -154,8 +133,7 @@ footer{text-align:center;color:#64748b;font-size:11px;padding:20px}
 <button onclick="restore()" style="margin-top:10px;background:#334155;color:white;border:0;border-radius:8px;padding:12px;width:100%">バックアップを復元</button>
 </div>
 </section>
-
-<footer>FT6 CROWN ANALYZER v1.0</footer>
+<footer>FT6 CROWN ANALYZER v1.1</footer>
 
 <script>
 const KEY='ft6_crown_records_v1';
@@ -172,18 +150,22 @@ const colorHex={赤:'#c93643',青:'#286bd0',黄:'#d4a72c'};
 function save(){
  localStorage.setItem(KEY,JSON.stringify(records));
 }
+
 function stations(){
- let s=document.getElementById('station');
- let f=document.getElementById('filter');
- let old=s.value;
+ const s=document.getElementById('station');
+ const f=document.getElementById('filter');
+ const oldStation=s.value;
+ const oldFilter=f.value;
  s.innerHTML='';
- f.innerHTML='<option value="all">全ステーション</option>';
+ f.innerHTML='';
  for(let i=1;i<=count;i++){
   s.add(new Option(i+'番ステーション',i));
   f.add(new Option(i+'番ステーション',i));
  }
- if(old && Number(old)<=count)s.value=old;
+ if(oldStation && Number(oldStation)<=count)s.value=oldStation;
+ if(oldFilter && Number(oldFilter)<=count)f.value=oldFilter;
 }
+
 function showTab(id,btn){
  document.querySelectorAll('.panel').forEach(x=>x.classList.remove('active'));
  document.getElementById(id).classList.add('active');
@@ -191,180 +173,175 @@ function showTab(id,btn){
  btn.classList.add('active');
  render();
 }
+
 function add(color){
- let station=Number(document.getElementById('station').value);
+ const station=Number(document.getElementById('station').value);
  records.push({id:Date.now()+Math.random(),station,color,date:new Date().toISOString()});
  save();render();
 }
+
 function selected(){
- let v=document.getElementById('filter').value;
- return records.filter(r=>v==='all'||r.station===Number(v)).sort((a,b)=>new Date(a.date)-new Date(b.date));
+ const station=Number(document.getElementById('filter').value)||1;
+ return records
+  .filter(r=>Number(r.station)===station)
+  .sort((a,b)=>new Date(a.date)-new Date(b.date));
 }
+
 function rateHTML(data){
- let total=data.length;
+ const total=data.length;
  return colors.map(c=>{
-  let n=data.filter(r=>r.color===c).length;
-  let p=total?n/total*100:0;
+  const n=data.filter(r=>r.color===c).length;
+  const p=total?n/total*100:0;
   return `<div class="row"><b class="${cls[c]}">${c}</b><span>${n}回 / ${p.toFixed(1)}%</span></div>
   <div class="bar"><div class="fill" style="width:${p}%;background:${colorHex[c]}"></div></div>`;
  }).join('');
 }
- 
-function renderRanking(){
-  const color=document.getElementById('rankColor').value;
-  let data=[];
-
-  for(let s=1;s<=count;s++){
-    const list=records.filter(r=>r.station===s);
-    const hits=list.filter(r=>r.color===color).length;
-
-    if(list.length>0){
-      data.push({
-        station:s,
-        total:list.length,
-        hits:hits,
-        rate:hits/list.length*100
-      });
-    }
-  }
-
-  data.sort((a,b)=>b.rate-a.rate);
-
-  let html='<table><tr><th>順位</th><th>ステーション</th><th>回数</th><th>確率</th></tr>';
-
-  data.forEach((x,i)=>{
-    html+=`<tr>
-      <td>${i+1}</td>
-      <td>${x.station}番</td>
-      <td>${x.hits}/${x.total}</td>
-      <td>${x.rate.toFixed(1)}%</td>
-    </tr>`;
-  });
-
-  document.getElementById('ranking').innerHTML=
-    data.length?html+'</table>':'まだ記録がありません。';
-}
 
 function renderComparison(data){
-  const periods=[
-    ['直近10回',10],
-    ['直近50回',50],
-    ['全期間',data.length]
-  ];
-
-  let html='<table><tr><th>期間</th><th>赤</th><th>青</th><th>黄</th></tr>';
-
-  periods.forEach(([name,n])=>{
-    const list=data.slice(-n);
-    html+=`<tr><th>${name}<br>${list.length}回</th>`;
-
-    colors.forEach(c=>{
-      const hits=list.filter(r=>r.color===c).length;
-      const rate=list.length?hits/list.length*100:0;
-      html+=`<td>${list.length?rate.toFixed(1)+'%':'-'}</td>`;
-    });
-
-    html+='</tr>';
+ const periods=[
+  ['直近10回',10],
+  ['直近50回',50],
+  ['全期間',data.length]
+ ];
+ let html='<table><tr><th>期間</th><th>赤</th><th>青</th><th>黄</th></tr>';
+ periods.forEach(([name,n])=>{
+  const list=data.slice(-n);
+  html+=`<tr><th>${name}<br>${list.length}回</th>`;
+  colors.forEach(c=>{
+   const hits=list.filter(r=>r.color===c).length;
+   const rate=list.length?hits/list.length*100:0;
+   html+=`<td>${list.length?rate.toFixed(1)+'%':'-'}</td>`;
   });
-
-  document.getElementById('comparison').innerHTML=html+'</table>';
+  html+='</tr>';
+ });
+ document.getElementById('comparison').innerHTML=html+'</table>';
 }
 
-function render(){
- let all=records;
- let station=Number(document.getElementById('station').value)||1;
- let chosen=all.filter(r=>r.station===station);
- document.getElementById('total').textContent=all.length;
- document.getElementById('today').textContent=all.filter(r=>new Date(r.date).toDateString()===new Date().toDateString()).length;
- document.getElementById('sttotal').textContent=chosen.length;
-
- let data=selected();
- document.getElementById('sample').textContent='集計対象：'+data.length+'回';
- document.getElementById('rates').innerHTML=rateHTML(data);
- renderRanking();
-renderComparison(data);
- let n=Number(document.getElementById('window').value);
- let recent=data.slice(-n);
- document.getElementById('recent').innerHTML='<p class="small">対象 '+recent.length+'回</p>'+rateHTML(recent);
-
- let last=data.slice(-1)[0];
- let streak=0;
+function renderStreakAndBias(data){
+ const last=data[data.length-1];
+ let current=0;
  if(last){
-  for(let i=data.length-1;i>=0&&data[i].color===last.color;i--)streak++;
+  for(let i=data.length-1;i>=0&&data[i].color===last.color;i--)current++;
  }
- document.getElementById('streak').innerHTML=last?
- `<p>現在：<b class="${cls[last.color]}">${last.color}</b> が <b>${streak}回</b>連続</p>`:
- 'まだ記録がありません。';
+ document.getElementById('streak').innerHTML=last
+  ? `<p>現在：<b class="${cls[last.color]}">${last.color}</b> が <b>${current}回</b>連続</p>`
+  : 'まだ記録がありません。';
+
+ let html='<table><tr><th>色</th><th>現在の連続</th><th>最長連続</th><th>平均出現間隔</th></tr>';
+ colors.forEach(c=>{
+  let max=0,run=0,positions=[];
+  data.forEach((r,i)=>{
+   if(r.color===c){run++;max=Math.max(max,run);positions.push(i);}
+   else run=0;
+  });
+  let now=0;
+  for(let i=data.length-1;i>=0&&data[i].color===c;i--)now++;
+  const gaps=[];
+  for(let i=1;i<positions.length;i++)gaps.push(positions[i]-positions[i-1]);
+  const avg=gaps.length?gaps.reduce((a,b)=>a+b,0)/gaps.length:null;
+  html+=`<tr><th class="${cls[c]}">${c}</th><td>${now}回</td><td>${max}回</td><td>${avg===null?'-':avg.toFixed(1)+'回'}</td></tr>`;
+ });
+ document.getElementById('bias').innerHTML=data.length?html+'</table>':'記録がありません。';
+}
+
+function renderTransition(data){
  let html='<table><tr><th>前回＼次回</th><th>赤</th><th>青</th><th>黄</th></tr>';
  colors.forEach(c=>{
-  let next=data.filter((r,i)=>i<data.length-1&&r.color===c).map(r=>r);
-  let total=next.length;
-  html+='<tr><th>'+c+'</th>';
-  colors.forEach(d=>{
-   let num=0;
-   for(let i=0;i<data.length-1;i++)if(data[i].color===c&&data[i+1].color===d)num++;
-   html+=`<td>${total?(num/total*100).toFixed(1)+'%':'-' }<br><span class="small">${num}回</span></td>`;
+  let total=0;
+  const counts={赤:0,青:0,黄:0};
+  for(let i=0;i<data.length-1;i++){
+   if(data[i].color===c){
+    counts[data[i+1].color]++;
+    total++;
+   }
+  }
+  html+='<tr><th class="'+cls[c]+'">'+c+'</th>';
+  colors.forEach(next=>{
+   html+=`<td>${total?(counts[next]/total*100).toFixed(1)+'%':'-'}<br><span class="small">${counts[next]}/${total}</span></td>`;
   });
   html+='</tr>';
  });
  document.getElementById('transition').innerHTML=html+'</table>';
+}
 
- let list=records.slice().sort((a,b)=>new Date(b.date)-new Date(a.date));
+function render(){
+ const all=records;
+ const station=Number(document.getElementById('station').value)||1;
+ const chosen=all.filter(r=>Number(r.station)===station);
+ document.getElementById('total').textContent=all.length;
+ document.getElementById('today').textContent=all.filter(r=>new Date(r.date).toDateString()===new Date().toDateString()).length;
+ document.getElementById('sttotal').textContent=chosen.length;
+
+ const data=selected();
+ document.getElementById('sample').textContent='集計対象：'+data.length+'回（'+(Number(document.getElementById('filter').value)||1)+'番ステーション）';
+ document.getElementById('rates').innerHTML=rateHTML(data);
+ renderComparison(data);
+ renderStreakAndBias(data);
+ renderTransition(data);
+
+ const list=records.slice().sort((a,b)=>new Date(b.date)-new Date(a.date));
  document.getElementById('historyList').innerHTML=list.length?list.map(r=>
  `<div class="history">
  <div><b class="${cls[r.color]}">${r.color}</b> <span class="small">${r.station}番</span><br><span class="small">${new Date(r.date).toLocaleString('ja-JP')}</span></div>
  <div><button onclick="editRecord('${r.id}')">修正</button> <button onclick="del('${r.id}')">削除</button></div>
  </div>`).join(''):'<p class="small">記録はまだありません。</p>';
 }
+
 function editRecord(id){
- let r=records.find(x=>String(x.id)===id);
+ const r=records.find(x=>String(x.id)===id);
  if(!r)return;
- let c=prompt('色を入力してください：赤・青・黄',r.color);
+ const c=prompt('色を入力してください：赤・青・黄',r.color);
  if(!colors.includes(c))return;
- let s=prompt('ステーション番号',r.station);
+ const s=prompt('ステーション番号',r.station);
  if(!s||!Number.isInteger(Number(s))||Number(s)<1||Number(s)>count)return alert('番号が正しくありません');
  r.color=c;r.station=Number(s);save();render();
 }
+
 function del(id){
  if(!confirm('この記録を削除しますか？'))return;
  records=records.filter(r=>String(r.id)!==id);save();render();
 }
+
 function saveSettings(){
- let n=Number(document.getElementById('stationCount').value);
+ const n=Number(document.getElementById('stationCount').value);
  if(!Number.isInteger(n)||n<1||n>30)return alert('1〜30で設定してください');
  count=n;localStorage.setItem(SETKEY,count);
  stations();render();alert('設定を保存しました');
 }
+
 function exportCSV(){
- let rows=[['日時','ステーション','色'],...records.map(r=>[new Date(r.date).toLocaleString('ja-JP'),r.station,r.color])];
- let csv='\uFEFF'+rows.map(r=>r.map(x=>'"'+String(x).replaceAll('"','""')+'"').join(',')).join('\r\n');
- let a=document.createElement('a');
+ const rows=[['日時','ステーション','色'],...records.map(r=>[new Date(r.date).toLocaleString('ja-JP'),r.station,r.color])];
+ const csv='\uFEFF'+rows.map(r=>r.map(x=>'"'+String(x).replaceAll('"','""')+'"').join(',')).join('\r\n');
+ const a=document.createElement('a');
  a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
  a.download='FT6抽選履歴.csv';a.click();URL.revokeObjectURL(a.href);
 }
+
 function backup(){
- let blob=new Blob([JSON.stringify({count,records},null,2)],{type:'application/json'});
- let a=document.createElement('a');
+ const blob=new Blob([JSON.stringify({count,records},null,2)],{type:'application/json'});
+ const a=document.createElement('a');
  a.href=URL.createObjectURL(blob);a.download='FT6_backup.json';a.click();
  URL.revokeObjectURL(a.href);
 }
+
 function restore(){
- let file=document.getElementById('restoreFile').files[0];
+ const file=document.getElementById('restoreFile').files[0];
  if(!file)return alert('ファイルを選択してください');
- let reader=new FileReader();
+ const reader=new FileReader();
  reader.onload=()=>{
   try{
-   let obj=JSON.parse(reader.result);
+   const obj=JSON.parse(reader.result);
    if(!Array.isArray(obj.records))throw Error();
    if(!confirm('現在の記録をバックアップの内容に置き換えますか？'))return;
    records=obj.records;count=Math.max(1,Math.min(30,Number(obj.count)||8));
    localStorage.setItem(SETKEY,count);save();
    document.getElementById('stationCount').value=count;
    stations();render();alert('復元しました');
-  }catch(e){alert('バックアップファイルを読み込めませんでした')}
+  }catch(e){alert('バックアップファイルを読み込めませんでした');}
  };
  reader.readAsText(file);
 }
+
 stations();
 document.getElementById('stationCount').value=count;
 render();
